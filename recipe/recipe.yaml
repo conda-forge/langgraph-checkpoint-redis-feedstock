@@ -1,7 +1,7 @@
 schema_version: 1
 
 context:
-  version: "0.6.0"
+  version: "0.7.0"
 
 package:
   name: langgraph-checkpoint-redis
@@ -9,7 +9,7 @@ package:
 
 source:
   url: https://github.com/redis-developer/langgraph-redis/archive/refs/tags/v${{ version }}.tar.gz
-  sha256: 4345ee2fa0230c52adb22b70220a75840128dd81593a64016676c5a4a8fe0820
+  sha256: 8724cb1554b8e947212a05147c3b6ceca27590049c9a4b2bdeb217aea5b4a707
 
 build:
   number: 0
@@ -19,13 +19,13 @@ build:
 requirements:
   host:
     - python ${{ python_min }}.*
-    - poetry-core
+    - hatchling
     - pip
   run:
-    - python >=${{ python_min }},<3.15.0a0
+    - python >=${{ python_min }},<3.16.0a0
     - langgraph
     - langgraph-checkpoint >=4.1.1,<5.0.0
-    - redisvl >=0.28.0,<1.0.0
+    - redisvl >=0.32.0,<1.0.0
     - redis-py >=6.3.0,!=8.0.0,<9.0
     - orjson >=3.9.0,<4.0.0
   run_constraints:
@@ -55,9 +55,9 @@ tests:
             - redis-server >=8
         script:
           # tests/conftest.py starts Redis through Docker Compose.
-          # Provide a fake testcontainers.compose module that points the tests
+          # Provide fake testcontainers modules that point the tests
           # to the local server started below
-          - mkdir testcontainers
+          - mkdir -p testcontainers/core
           - |
             cat > testcontainers/compose.py << EOF
             class DockerCompose:
@@ -67,6 +67,18 @@ tests:
                 def get_service_host_and_port(self, service, port):
                     return "127.0.0.1", 6479
             EOF
+          - |
+            cat > testcontainers/redis.py << EOF
+            class RedisContainer:
+                def __init__(self, *args, **kwargs): pass
+                def start(self): pass
+                def stop(self): pass
+                def get_container_host_ip(self): return "127.0.0.1"
+                def get_exposed_port(self, port): return 6479
+            EOF
+          # Only imported; the tests that use these are deselected below
+          - 'echo "class DockerContainer: pass" > testcontainers/core/container.py'
+          - 'echo "class Network: pass" > testcontainers/core/network.py'
           - >-
             redis-server --port 6479 --bind 127.0.0.1 --save ""
             --loadmodule $CONDA_PREFIX/lib/redis/modules/redisearch.so
@@ -74,6 +86,7 @@ tests:
             > redis.log 2>&1 &
           - trap "kill $!" EXIT
           # Skip tests that try to start Docker container
+          # test_langmem_serialization.py needs langmem, which is not on conda-forge
           - >-
             python -m pytest tests
             --ignore=tests/integration
@@ -82,12 +95,16 @@ tests:
             --ignore=tests/test_issue_85_message_coercion.py
             --ignore=tests/test_issue_85_streaming.py
             --ignore=tests/test_langchain_embeddings_vectorizer.py
+            --ignore=tests/test_langmem_serialization.py
             --ignore=tests/test_message_exporter.py
             --ignore=tests/test_message_exporter_integration.py
             --ignore=tests/test_pydantic_state.py
             --ignore=tests/test_shallow_blob_attribute.py
             --ignore=tests/test_shallow_pipeline_bug.py
             --ignore=tests/test_streaming_message_ids.py
+            --deselect=tests/test_checkpoint_pruning.py::test_prune_on_a_redis_cluster
+            --deselect=tests/test_cluster_mode.py::test_namespace_cursors_stay_on_the_originating_cluster_node
+            --deselect=tests/test_cluster_mode.py::test_namespace_cursor_cleanup_preserves_cluster_read_failure
             --deselect=tests/test_version_loading.py::test_version_fallback_when_not_installed
             --deselect=tests/test_version_loading.py::test_configurable_search_depth
 
