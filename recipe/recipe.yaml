@@ -1,7 +1,7 @@
 schema_version: 1
 
 context:
-  version: "0.6.0"
+  version: "0.7.0"
 
 package:
   name: langgraph-checkpoint-redis
@@ -9,7 +9,7 @@ package:
 
 source:
   url: https://github.com/redis-developer/langgraph-redis/archive/refs/tags/v${{ version }}.tar.gz
-  sha256: 4345ee2fa0230c52adb22b70220a75840128dd81593a64016676c5a4a8fe0820
+  sha256: 8724cb1554b8e947212a05147c3b6ceca27590049c9a4b2bdeb217aea5b4a707
 
 build:
   number: 0
